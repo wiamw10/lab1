@@ -9,11 +9,20 @@ public class TestCar {
     //Objects to test
     Car volvo;
     Car saab;
+    Scania scania;
+    CarTransporter transporter;
 
     @BeforeEach
     void setUP() {
         volvo = new Volvo240();
         saab= new Saab95();
+        scania = new Scania();
+        transporter = new CarTransporter();
+    }
+
+    private void placeCarAtTransporter(Car car) {
+        car.setX(transporter.getX());
+        car.setY(transporter.getY());
     }
 
     //Testing that the constructor creates a car with correct settings
@@ -249,7 +258,6 @@ public class TestCar {
 
     }
 
-    Scania scania = new Scania();
     // the angle of flatbed should only stay in 0-70 degree
     @Test
     void flankBedRange(){
@@ -273,6 +281,91 @@ public class TestCar {
         if( degree > 0){
             assertThrows(IllegalArgumentException.class, () -> scania.gas(1));
         }
+    }
+
+    @Test
+    void testCannotLoadWhenRampUp() {
+        placeCarAtTransporter(volvo);
+        assertThrows(IllegalStateException.class,() ->transporter.unloadCar());
+    }
+
+    @Test
+    void testLoadAndUnloadWhenRampDown () {
+        transporter.lowerRamp();
+
+        placeCarAtTransporter(volvo);
+
+        transporter.loadCar(volvo);
+        Car unloaded = transporter.unloadCar();
+
+        assertEquals(volvo, unloaded);
+    }
+
+    @Test
+    void testCannotLoadMoreThanMaxCars() {
+        transporter.lowerRamp();
+        placeCarAtTransporter(volvo);
+        placeCarAtTransporter(saab);
+
+        transporter.loadCar(volvo);
+        transporter.loadCar(saab);
+
+        Car extraCar = new Volvo240();
+        placeCarAtTransporter(extraCar);
+
+        // Loading extra car should throw exception
+        assertThrows(IllegalStateException.class, () -> transporter.loadCar(extraCar));
+
+        // Unload in LIFO order
+        assertEquals(saab, transporter.unloadCar());
+        assertEquals(volvo, transporter.unloadCar());
+
+        // Transporter empty: unloading throws
+        assertThrows(IllegalStateException.class, () -> transporter.unloadCar());
+
+    }
+
+    @Test
+    void testCannotLoadAnotherCarTransporter() {
+        transporter.lowerRamp();
+
+        CarTransporter otherTransporter = new CarTransporter();
+        otherTransporter.setX(transporter.getX());
+        otherTransporter.setY(transporter.getY());
+
+        assertThrows(IllegalStateException.class, () ->transporter.loadCar(otherTransporter));
+
+    }
+
+    @Test
+    void testLoadedCarsMoveWithTransporter() {
+        transporter.lowerRamp();
+        placeCarAtTransporter(volvo);
+
+        transporter.loadCar(volvo);
+
+        transporter.raiseRamp();
+        transporter.startEngine();
+        transporter.gas(1);
+        transporter.move();
+
+        assertEquals(transporter.getX(), volvo.getX());
+        assertEquals(transporter.getY(),volvo.getY());
+
+    }
+
+    @Test
+    void testUnloadIsLastInFirstOut() {
+        transporter.lowerRamp();
+        placeCarAtTransporter(volvo);
+        placeCarAtTransporter(saab);
+
+        transporter.loadCar(volvo);
+        transporter.loadCar(saab);
+
+        //Last in, first out
+        assertEquals(saab, transporter.unloadCar());
+        assertEquals(volvo, transporter.unloadCar());
     }
 }
 
